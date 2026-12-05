@@ -109,6 +109,11 @@ async def _demo() -> None:
     fake_llm = _FakeLLM()
     app.dependency_overrides[llm_factory_dep] = lambda: lambda name: fake_llm
     os.environ["APP_GENERATE_ENABLED"] = "true"
+    # The demo talks to an in-process copy of the app, so it always uses its
+    # own keys, whatever APP_API_KEYS your .env sets.
+    os.environ["APP_API_KEYS"] = f"{USER_KEY},{ADMIN_KEY}"
+    os.environ["APP_ADMIN_API_KEYS"] = ADMIN_KEY
+    os.environ["APP_AUTH_HASH_KEYS"] = "false"
     get_settings.cache_clear()
 
     async with (
