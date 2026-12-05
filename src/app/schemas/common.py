@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from decimal import InvalidOperation
 from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, PlainValidator
@@ -10,7 +11,12 @@ from app.utils.money import Decimal, is_valid_amount, isfinite
 
 
 def _validate_money(value: Any) -> Decimal:
-    d = Decimal(str(value))
+    try:
+        d = Decimal(str(value))
+    except (InvalidOperation, ValueError, TypeError) as exc:
+        # InvalidOperation is not a ValueError, so without this pydantic would
+        # not report a 422 and "abc" became a 500.
+        raise ValueError("amount must be a decimal number") from exc
     if not is_valid_amount(d):
         raise ValueError("amount must be a non-negative decimal")
     return d
@@ -39,6 +45,22 @@ SignedMoney = Annotated[
     PlainValidator(_validate_signed),
     PlainSerializer(lambda v: str(v), return_type=str),
 ]
+
+
+# Every money column in Postgres is NUMERIC(20, 10): at most 10 digits before
+# the decimal point. Request fields that get stored use MoneyIn, so a too-large
+# value is a 422 here instead of a "numeric field overflow" 500 from the DB.
+MAX_STORABLE_AMOUNT = Decimal("1e10")
+
+
+def _validate_money_in(value: Any) -> Decimal:
+    d = _validate_money(value)
+    if d >= MAX_STORABLE_AMOUNT:
+        raise ValueError("amount must be less than 10000000000")
+    return d
+
+
+MoneyIn = Annotated[Decimal, PlainValidator(_validate_money_in)]
 
 
 def decimals_field(**kwargs: Any) -> Any:
