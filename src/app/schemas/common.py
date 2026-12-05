@@ -25,19 +25,28 @@ def _validate_signed(value: Any) -> Decimal:
     return d
 
 
+def _fixed_point(value: Decimal) -> str:
+    """Decimal -> plain fixed-point string, never scientific notation.
+
+    The money helpers normalize() their results, and str(Decimal("1E+1")) is
+    "1E+1"; format(..., "f") gives "10".
+    """
+    return format(value, "f")
+
+
 # Money serialized as a string in JSON so decimal precision is never lost
 # (binary float conversion would break financial accuracy, PRD NFR).
 Money = Annotated[
     Decimal,
     PlainValidator(_validate_money),
-    PlainSerializer(lambda v: str(v), return_type=str),
+    PlainSerializer(_fixed_point, return_type=str),
 ]
 
 # Signed money: variances and deltas may be negative (PRD # 24).
 SignedMoney = Annotated[
     Decimal,
     PlainValidator(_validate_signed),
-    PlainSerializer(lambda v: str(v), return_type=str),
+    PlainSerializer(_fixed_point, return_type=str),
 ]
 
 

@@ -65,3 +65,22 @@ class TestIsValidAmount:
 
     def test_rejects_float_artifacts(self):
         assert not is_valid_amount(float("nan"))
+
+
+class TestMoneyJsonIsFixedPoint:
+    """Regression: money helpers normalize() Decimals, and str(Decimal('1E+1')) is
+    "1E+1". Money must reach JSON as a plain fixed-point string."""
+
+    def test_round_amounts_are_not_scientific(self):
+        from pydantic import TypeAdapter
+
+        from app.schemas.common import Money, SignedMoney
+        from app.utils.money import cost
+
+        money = TypeAdapter(Money)
+        signed = TypeAdapter(SignedMoney)
+        assert money.dump_json(cost(1_000_000, "10.00")) == b'"10"'
+        assert money.dump_json(Decimal("1E+3")) == b'"1000"'
+        assert money.dump_json(Decimal("0.000025")) == b'"0.000025"'
+        assert money.dump_json(Decimal("1E-7")) == b'"0.0000001"'
+        assert signed.dump_json(Decimal("-1E+1")) == b'"-10"'
