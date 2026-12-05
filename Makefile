@@ -1,20 +1,32 @@
 # Makefile — dev workflow for the GenAI token cost estimator
-.PHONY: help setup test test-unit test-integration test-db seed run migrate lint format typecheck coverage security-check demo precommit
+.PHONY: help db-up db-down setup test test-unit test-integration test-db seed run migrate lint format typecheck coverage security-check demo precommit
 
 PY := uv run python
+
+# Load .env (copied from .env.example) and export it to every command, so
+# APP_DATABASE_URL / TEST_DATABASE_URL / API keys apply to make setup, test, run.
+ifneq (,$(wildcard .env))
+include .env
+export
+endif
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
 
+db-up:  ## Start only Postgres in Docker (localhost:5432) and wait until it is ready
+	docker compose up -d --wait db
+
+db-down:  ## Stop the Docker Postgres (data is kept in the pgdata volume)
+	docker compose stop db
+
 setup:  ## Install deps + create databases + run migrations + seed pricing
 	uv sync
-	psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='token_cost_estimator'" | grep -q 1 || psql -d postgres -c "CREATE DATABASE token_cost_estimator;"
-	psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='token_cost_estimator_test'" | grep -q 1 || psql -d postgres -c "CREATE DATABASE token_cost_estimator_test;"
+	uv run python scripts/create_databases.py
 	uv run alembic upgrade head
 	uv run python scripts/seed_pricing.py
 
-test-db:  ## Create the test database (idempotent)
-	psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='token_cost_estimator_test'" | grep -q 1 || psql -d postgres -c "CREATE DATABASE token_cost_estimator_test;"
+test-db:  ## Create the dev and test databases if missing (idempotent, no psql needed)
+	uv run python scripts/create_databases.py
 
 test: test-db  ## Run the full test suite
 	uv run pytest -p no:cacheprovider
