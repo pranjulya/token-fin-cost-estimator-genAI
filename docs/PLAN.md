@@ -164,4 +164,3 @@ Already designed in [`docs/roadmap.md`](roadmap.md) item 1. Acceptance: two app 
 | Close or refresh the old open PRs #20 and #21 (`claude/*` branches); most of their content is covered by the December 2026 fix PRs | Each is closed with a comment linking the PR that replaced it, or rebased and reviewed |
 | Delete merged and stale remote branches | Only `main` and open-PR branches remain |
 | Silence the Starlette `httpx` deprecation warning in tests | `pytest` output has no warnings; test client choice documented |
-| Pin the PostgreSQL image to the version CI tests against | `docker-compose.yml` and CI use the same major version |
