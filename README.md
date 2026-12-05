@@ -182,23 +182,23 @@ curl -X POST http://localhost:8000/v1/cost/estimate \
   "request_id": "req_...",
   "provider": "openai",
   "model": "gpt-4o",
-  "estimated_input_tokens": 10,
+  "estimated_input_tokens": 9,
   "estimated_output_tokens": 500,
-  "estimated_input_cost": "0.000025",
+  "estimated_input_cost": "0.0000225",
   "estimated_cached_input_cost": "0",
   "estimated_output_cost": "0.005",
-  "estimated_total_cost": "0.005025",
+  "estimated_total_cost": "0.0050225",
   "currency": "USD",
   "pricing_version": 1,
   "budget": {
     "status": "ALLOW",
     "remaining_before_request": "10",
-    "remaining_after_estimate": "9.994975"
+    "remaining_after_estimate": "9.9949775"
   }
 }
 ```
 
-`estimated_input_tokens` is exact (tiktoken) when the encoding files are available. In the heuristic fallback it is about 4 characters per token, so you may see 16 instead of 10 for this prompt. The numbers above are illustrative; request IDs and token counts vary.
+`estimated_input_tokens` is exact (tiktoken) when the encoding files are available. In the heuristic fallback it is about 4 characters per token, so you may see 16 instead of 9 for this prompt. The numbers above are illustrative; request IDs and token counts vary.
 
 ### 2. End-to-End Generation (Atomic Budget Lock)
 Executes budget reservation, makes the LLM call, records actual usage, and settles spend.

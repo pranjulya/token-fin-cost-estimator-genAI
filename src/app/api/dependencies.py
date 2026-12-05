@@ -18,7 +18,7 @@ from app.db.session import get_db_session
 from app.providers.llm import get_llm_provider
 from app.providers.llm.base import LLMProvider
 from app.providers.pricing.database_pricing import DatabasePricingProvider
-from app.providers.tokenizers.openai_tokenizer import AutoTokenCounter
+from app.providers.tokenizers.openai_tokenizer import ModelTokenCounter
 from app.repositories.alert_repository import AlertRepository
 from app.repositories.budget_repository import BudgetRepository
 from app.repositories.pricing_repository import PricingRepository
@@ -33,8 +33,9 @@ from app.services.usage_service import UsageService
 
 LLMFactory = Callable[[str], LLMProvider]
 
-# Process-wide so the counter's per-model fallback cache survives across requests.
-_TOKEN_COUNTER = AutoTokenCounter()
+# One counter for the whole process: it picks the tokenizer per request from the
+# request's model, and remembers when tiktoken's encoding file is unavailable.
+_TOKEN_COUNTER = ModelTokenCounter()
 
 
 def _alert_service(session: AsyncSession) -> AlertService:
