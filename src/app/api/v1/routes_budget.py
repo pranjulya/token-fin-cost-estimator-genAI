@@ -69,13 +69,17 @@ async def update_budget(
     if body.warning_threshold is not None and body.critical_threshold is not None:
         if body.warning_threshold > body.critical_threshold:
             raise InvalidRequestError("warning_threshold must be <= critical_threshold")
+    # ends_at is the one field where null is meaningful ("no end date"), so
+    # only touch it when the client actually sent it. Omitting it used to
+    # clear it.
+    ends_at_change = {"ends_at": body.ends_at} if "ends_at" in body.model_fields_set else {}
     row = await repo.update(
         budget,
         limit_amount=body.limit_amount,
         warning_threshold=body.warning_threshold,
         critical_threshold=body.critical_threshold,
         enforcement_mode=body.enforcement_mode,
-        ends_at=body.ends_at,
+        **ends_at_change,
     )
     audit(
         "audit_budget_updated",
