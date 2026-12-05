@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -13,6 +13,17 @@ from app.utils.money import _CURRENCY_PLACES
 SCOPE_TYPES = {"TEAM", "APPLICATION"}
 PERIOD_TYPES = {"MONTHLY", "DAILY"}
 ENFORCEMENT_MODES = {"STRICT", "ADVISORY"}
+
+
+def _assume_utc(value: datetime | None) -> datetime | None:
+    """Read a datetime without a UTC offset as UTC.
+
+    Stored windows are timezone-aware; comparing them with a naive datetime in
+    the overlap check raised TypeError (500).
+    """
+    if value is not None and value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value
 
 
 class BudgetCreate(BaseModel):
@@ -26,6 +37,11 @@ class BudgetCreate(BaseModel):
     enforcement_mode: str = "STRICT"
     starts_at: datetime | None = None
     ends_at: datetime | None = None
+
+    @field_validator("starts_at", "ends_at")
+    @classmethod
+    def _windows_utc(cls, v: datetime | None) -> datetime | None:
+        return _assume_utc(v)
 
     @field_validator("scope_type")
     @classmethod
@@ -79,6 +95,11 @@ class BudgetUpdate(BaseModel):
     critical_threshold: Decimal | None = Field(default=None, ge=0, le=1)
     enforcement_mode: str | None = None
     ends_at: datetime | None = None
+
+    @field_validator("ends_at")
+    @classmethod
+    def _ends_at_utc(cls, v: datetime | None) -> datetime | None:
+        return _assume_utc(v)
 
     @field_validator("enforcement_mode")
     @classmethod
