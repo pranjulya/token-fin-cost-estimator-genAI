@@ -9,17 +9,14 @@ tiktoken does not know, and a registry that picks the right one.
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 
 import structlog
 import tiktoken
 
 from app.providers.tokenizers.base import TokenCounter  # noqa: F401  (re-export)
 
-logger = structlog.get_logger(__name__)
-
-# After a failed encoding load (e.g. no network for the first tiktoken
-# download), skip real BPE for this long before trying again.
-_RETRY_AFTER_SECONDS = 60.0
+_logger = structlog.get_logger("app.tokenizer")
 
 
 class HeuristicTokenCounter:
@@ -47,6 +44,47 @@ class OpenAITokenCounter:
         return len(encoding.encode(text, disallowed_special=()))
 
 
+class ModelTokenCounter:
+    """Chooses the tokenizer on every call, from the model in the request.
+
+    One instance serves every model, so the API can build it once and pass it to
+    the estimator. Rules:
+
+    * model known to tiktoken -> exact BPE count for that model
+    * model unknown to tiktoken -> heuristic (~4 chars per token)
+    * tiktoken cannot load its encoding file (it downloads it on first use, so an
+      offline laptop or a locked-down container fails) -> heuristic, with a
+      warning, and no new download attempt for ``retry_after_seconds``
+    """
+
+    def __init__(
+        self,
+        *,
+        retry_after_seconds: float = 60.0,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._heuristic = HeuristicTokenCounter()
+        self._retry_after = retry_after_seconds
+        self._clock = clock
+        self._unavailable_until: dict[str, float] = {}
+
+    def count(self, model: str, text: str) -> int:
+        if not text:
+            return 0
+        now = self._clock()
+        if self._unavailable_until.get(model, 0.0) > now:
+            return self._heuristic.count(model, text)
+        try:
+            encoding = tiktoken.encoding_for_model(model)
+        except KeyError:  # model unknown to tiktoken
+            return self._heuristic.count(model, text)
+        except Exception as exc:  # encoding file could not be downloaded/loaded
+            _logger.warning("tiktoken_unavailable_using_heuristic", model=model, error=str(exc))
+            self._unavailable_until[model] = now + self._retry_after
+            return self._heuristic.count(model, text)
+        return len(encoding.encode(text, disallowed_special=()))
+
+
 def get_token_counter(model: str) -> TokenCounter:
     """Return the most accurate token counter available for ``model``.
 
@@ -59,30 +97,3 @@ def get_token_counter(model: str) -> TokenCounter:
     except KeyError:
         return HeuristicTokenCounter()
     return OpenAITokenCounter()
-
-
-class AutoTokenCounter:
-    """Per-request counter: real BPE when available, heuristic otherwise.
-
-    The model comes from each request, so ``gpt-4o`` is counted with its real
-    encoding. Unknown models fall back to the heuristic for good. A failure to
-    load the encoding (tiktoken downloads it on first use unless
-    ``TIKTOKEN_CACHE_DIR`` is pre-warmed) falls back too, and is retried after
-    ``_RETRY_AFTER_SECONDS`` so a slow network never fails or stalls estimates.
-    """
-
-    def __init__(self) -> None:
-        self._heuristic = HeuristicTokenCounter()
-        self._unknown_models: set[str] = set()
-        self._retry_at: dict[str, float] = {}
-
-    def count(self, model: str, text: str) -> int:
-        if model not in self._unknown_models and time.monotonic() >= self._retry_at.get(model, 0.0):
-            try:
-                return OpenAITokenCounter().count(model, text)
-            except ValueError:
-                self._unknown_models.add(model)
-            except Exception as exc:
-                self._retry_at[model] = time.monotonic() + _RETRY_AFTER_SECONDS
-                logger.warning("tiktoken_unavailable_using_heuristic", model=model, error=str(exc))
-        return self._heuristic.count(model, text)

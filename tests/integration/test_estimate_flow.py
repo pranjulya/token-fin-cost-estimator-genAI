@@ -177,3 +177,33 @@ class TestEstimateEvaluateOnly:
         )
         assert resp.status_code == 200
         assert resp.json()["budget"]["status"] == "BLOCK"
+
+
+class TestEstimateUsesRealTokenizer:
+    """Regression: the estimate route must count tokens with the request's model.
+
+    It used to build the counter with get_token_counter("openai"); tiktoken has
+    no encoding called "openai", so every estimate silently used the 4-chars-per-
+    token heuristic instead of the model's real BPE tokenizer.
+    """
+
+    async def test_input_tokens_match_tiktoken_for_model(self, client, db_session):
+        import tiktoken
+
+        await seed_price(db_session)
+        text = "Analyze quarterly cloud spend and generate executive summary."
+        expected = len(tiktoken.encoding_for_model("gpt-4o").encode(text))
+        heuristic = (len(text) + 3) // 4
+        assert expected != heuristic  # the two must differ for this test to mean anything
+
+        resp = await client.post(
+            "/v1/cost/estimate",
+            json={
+                "provider": "openai",
+                "model": "gpt-4o",
+                "input": text,
+                "expected_output_tokens": 0,
+            },
+        )
+        assert resp.status_code == 200
+        assert resp.json()["estimated_input_tokens"] == expected
