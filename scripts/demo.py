@@ -7,6 +7,10 @@ client (no network, no OpenAI key):
   2. Large request   -> budget insufficient -> 403 BEFORE the provider call.
   3. Multiple reqs   -> usage aggregated -> threshold crossed -> alert created.
 
+The demo never touches your own database. It runs in a separate database
+named after APP_DATABASE_URL with a ``_demo`` suffix (for example
+``token_cost_estimator_demo``), creates it if needed, and resets only that one.
+
 Usage:
     uv run python scripts/demo.py
 """
@@ -19,16 +23,54 @@ from datetime import date
 from decimal import Decimal
 
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 
-from app.api.dependencies import llm_factory_dep
 from app.core.config import get_settings
-from app.db import models  # noqa: F401  (register tables)
-from app.db.base import Base
-from app.db.session import AsyncSessionLocal, async_engine
-from app.main import app
-from app.providers.llm.base import LLMCompletion
-from app.repositories.budget_repository import BudgetRepository
-from app.repositories.pricing_repository import PricingRepository
+
+
+def demo_database_url(url: str) -> str:
+    """Return ``url`` pointing at "<database>_demo" (unchanged if already *_demo)."""
+    parsed = make_url(url)
+    name = parsed.database or "token_cost_estimator"
+    if not name.endswith("_demo"):
+        name = f"{name}_demo"
+    return parsed.set(database=name).render_as_string(hide_password=False)
+
+
+def _ensure_database(url: str) -> None:
+    """CREATE DATABASE for ``url`` if it does not exist yet."""
+    parsed = make_url(url)
+    admin = create_engine(parsed.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    try:
+        with admin.connect() as conn:
+            exists = conn.scalar(
+                text("SELECT 1 FROM pg_database WHERE datname = :name"),
+                {"name": parsed.database},
+            )
+            if not exists:
+                # Identifiers cannot be bound parameters; the name comes from
+                # your own APP_DATABASE_URL and is double-quoted.
+                conn.execute(text(f'CREATE DATABASE "{parsed.database}"'))
+    finally:
+        admin.dispose()
+
+
+# Switch to the demo database BEFORE importing the app: app.db.session builds
+# its engine from APP_DATABASE_URL at import time.
+DEMO_DATABASE_URL = demo_database_url(get_settings().database_url)
+_ensure_database(DEMO_DATABASE_URL)
+os.environ["APP_DATABASE_URL"] = DEMO_DATABASE_URL
+get_settings.cache_clear()
+
+from app.api.dependencies import llm_factory_dep  # noqa: E402
+from app.db import models  # noqa: E402, F401  (register tables)
+from app.db.base import Base  # noqa: E402
+from app.db.session import AsyncSessionLocal, async_engine  # noqa: E402
+from app.main import app  # noqa: E402
+from app.providers.llm.base import LLMCompletion  # noqa: E402
+from app.repositories.budget_repository import BudgetRepository  # noqa: E402
+from app.repositories.pricing_repository import PricingRepository  # noqa: E402
 
 USER_KEY = "demo-user-key"
 ADMIN_KEY = "demo-admin-key"
@@ -91,7 +133,10 @@ async def _seed() -> None:
 
 
 async def _reset_tables() -> None:
-    """Drop + recreate schema so the demo is deterministic on re-runs."""
+    """Drop + recreate the demo database's schema so re-runs are deterministic.
+
+    Safe: the engine points at DEMO_DATABASE_URL, never your own database.
+    """
     async with async_engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
@@ -241,6 +286,8 @@ def main() -> None:
         os.environ["APP_API_KEYS"] = f"{USER_KEY},{ADMIN_KEY}"
         os.environ["APP_ADMIN_API_KEYS"] = ADMIN_KEY
         get_settings.cache_clear()
+
+    print(f"Demo database: {make_url(DEMO_DATABASE_URL).database} (your own database is untouched)")
 
     async def _run() -> None:
         await _reset_tables()
