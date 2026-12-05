@@ -1,3 +1,10 @@
+> **Historical document.** This is the original product spec written before the
+> build. Some plans changed during implementation. The biggest change: budgets use
+> PostgreSQL `SELECT ... FOR UPDATE`, not Redis
+> ([ADR-003](adr/ADR-003-postgres-for-update-not-redis.md)), so there is no Redis in
+> this project. When this spec and the code disagree, the code and its tests are
+> right. Start with [the design index](README.md) instead.
+
 # Project 02 — GenAI Token Cost Estimator & FinOps Service
 
 > **Status:** Design / Planning  

@@ -1,12 +1,21 @@
 # Reservation Sweeper — design
 
+> **Current behaviour (read this first).** The sweeper works per *budget
+> period row*, not per request: it releases the whole `reserved_amount` of a
+> `budget_consumption` row whose `updated_at` is older than 15 minutes. One
+> busy period row keeps an old orphaned reservation alive, and a quiet row can
+> release a reservation whose provider call is still running. Making it
+> per-request needs a reservation table and is listed in
+> [`docs/PLAN.md`](../PLAN.md). Code: `scripts/expire_reservations.py`.
+> Tests: `tests/integration/test_reservation_sweeper.py`.
+
 ## Problem
 
 A request reserves budget (`RESERVE`, reserved_amount += E) before calling the
 LLM. If the process crashes after reserve but before `settle`/`release`
 (provider timeout, OOM, kill -9), the reservation leaks until the period rolls
 over — shrinking available budget for everyone else (ADR-003,
-docs/production-scenarios.md scenario 7).
+[production-scenarios.md](production-scenarios.md) scenario 7).
 
 ## Rule
 

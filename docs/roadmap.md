@@ -15,7 +15,7 @@ limit across replicas, which only matters once you run >1.
 **Path:** keep the `RateLimiter` interface; swap the `_limiter()` singleton for
 a Redis-backed token bucket (e.g. `redis-py` + a Lua INCRBY/EXPIRE script) or
 move the limit to an API gateway (Kong/nginx). The dependency injection is
-already isolated to `app/api/ratelimit.py`. See `docs/security.md` → Rate
+already isolated to `app/api/ratelimit.py`. See `docs/design/security.md` → Rate
 limiting.
 
 ## 2. OpenTelemetry instead of log spans
@@ -36,7 +36,7 @@ secret manager). A full IdP is a deployment decision, not a code one.
 
 **Path:** `require_admin` gains an OIDC bearer-token check (issuer + audience)
 alongside the API-key path; keys move to KMS/AWS Secrets Manager with a
-rotation lambda. See `docs/security.md` → Hashed keys at rest.
+rotation lambda. See `docs/design/security.md` → Hashed keys at rest.
 
 ## 4. Second LLMProvider (e.g. Anthropic stub)
 
@@ -47,7 +47,7 @@ Anthropic use case exists.
 
 **Path:** `providers/llm/anthropic_provider.py` (httpx, Messages API),
 `ANTHROPIC_API_KEY`/`ANTHROPIC_BASE_URL` settings, and an `anthropic` branch in
-`get_llm_provider`. See `docs/architecture.md` → Provider abstractions.
+`get_llm_provider`. See `docs/design/architecture.md` → Provider abstractions.
 
 ## 5. Read replica / daily rollup
 
@@ -57,7 +57,7 @@ volume makes the aggregation queries slow.
 
 **Path:** a second engine URL for reads (`APP_READ_DATABASE_URL`) wired via
 SQLAlchemy bindings, or a `scripts/rollup_daily.py` cron writing
-provider/model/day cost rows. See `docs/database.md`.
+provider/model/day cost rows. See `docs/design/database.md`.
 
 ## 6. Kubernetes manifest
 
@@ -68,4 +68,4 @@ the service needs k8s.
 
 **Path:** if you want it, add `deploy/k8s.yaml` (Deployment + Service +
 `docker-compose.prod.yml` envs as a Secret), plus a liveness/readiness probe on
-`/health`/`/ready`. See `docs/security.md` → Deployment notes.
+`/health`/`/ready`. See `docs/design/security.md` → Deployment notes.
