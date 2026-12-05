@@ -16,16 +16,11 @@ htmlcov/
 # Tooling
 .ruff_cache/
 .mypy_cache/
-.coverage
-htmlcov/
-
-# Local agent session metadata
-.commandcode/
 
 # OS / editor
 .DS_Store
 .idea/
 .vscode/
 
-# Study notes (keep the repo product-only; PDFs are local artifacts)
+# Locally generated study-guide PDFs
 Learning/*.pdf

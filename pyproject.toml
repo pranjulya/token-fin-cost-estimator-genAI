@@ -63,8 +63,6 @@ select = ["E", "F", "I", "W", "B", "UP", "S"]
 "src/app/api/*.py" = ["B008"]
 "src/app/api/v1/*.py" = ["B008"]
 "tests/**/*.py" = ["S101"]
-# One-off local generator (not part of the app); keep it out of CI lint.
-"scripts/build_interview_study_guide.py" = ["E", "F", "S", "UP", "B"]
 # scripts/demo.py uses assert as smoke-test checks (mirrors test-style asserts).
 "scripts/demo.py" = ["S101"]
 
