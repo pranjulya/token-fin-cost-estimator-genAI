@@ -149,3 +149,28 @@ class TestIdempotencyKey:
         resp = await _post(client, key="idem_crash")
         assert resp.status_code == 409
         assert fake_llm.calls == []  # provider never called
+
+
+class TestIdempotencyKeyLength:
+    """Regression: request_ledger.request_id is VARCHAR(128). A longer
+    Idempotency-Key reached Postgres and failed with 500 DATABASE_ERROR; it must
+    be a 422 before anything is written or reserved."""
+
+    async def test_too_long_key_is_422(self, client, db_session, enable_generate, fake_llm):
+        await seed_price(db_session)
+        resp = await client.post(
+            "/v1/generate",
+            json={"provider": "openai", "model": "gpt-4o", "input": "hi", "max_output_tokens": 5},
+            headers={"Idempotency-Key": "k" * 129},
+        )
+        assert resp.status_code == 422, resp.text
+        assert fake_llm.calls == []
+
+    async def test_max_length_key_is_accepted(self, client, db_session, enable_generate, fake_llm):
+        await seed_price(db_session)
+        resp = await client.post(
+            "/v1/generate",
+            json={"provider": "openai", "model": "gpt-4o", "input": "hi", "max_output_tokens": 5},
+            headers={"Idempotency-Key": "k" * 128},
+        )
+        assert resp.status_code == 200, resp.text

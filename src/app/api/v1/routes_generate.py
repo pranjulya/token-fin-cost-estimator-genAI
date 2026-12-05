@@ -20,7 +20,11 @@ router = APIRouter(tags=["generate"])
 async def generate(
     body: GenerateRequest,
     service: GenerationService = Depends(generation_service_dep),
-    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    # Same 128-char cap as body request_id and the request_ledger column; a
+    # longer key used to reach Postgres and fail with a 500.
+    idempotency_key: str | None = Header(
+        default=None, alias="Idempotency-Key", min_length=1, max_length=128
+    ),
 ) -> GenerateResponse:
     # Idempotency-Key header (P2) takes precedence over the body request_id so
     # clients can retry reserve->settle atomically. Same key while in-flight or
