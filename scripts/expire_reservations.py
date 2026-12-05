@@ -21,7 +21,7 @@ import sys
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
 from app.db.models import Budget, BudgetConsumption, BudgetEvent, RequestLedger
 from app.db.session import AsyncSessionLocal
@@ -87,6 +87,19 @@ async def release_stale(session, pairs) -> int:
     return released
 
 
+async def count_stale_in_flight(session) -> int:
+    """How many IN_FLIGHT ledger rows are older than the TTL (read-only)."""
+    result = await session.execute(
+        select(func.count())
+        .select_from(RequestLedger)
+        .where(
+            RequestLedger.status == "IN_FLIGHT",
+            RequestLedger.updated_at < _stale_cutoff(),
+        )
+    )
+    return int(result.scalar_one())
+
+
 async def mark_stale_in_flight_failed(session) -> int:
     """Mark IN_FLIGHT ledger rows older than the TTL as FAILED (P2).
 
@@ -124,9 +137,15 @@ async def _run(apply: bool) -> int:
                 print(f"Released {n} stale reservation(s).")
             else:
                 print(f"Dry-run: {len(stale)} candidate(s). Re-run with --apply to release.")
-        failed = await mark_stale_in_flight_failed(session)
-        if failed:
-            print(f"Marked {failed} stale IN_FLIGHT ledger row(s) FAILED.")
+        # Dry-run must not write anything, including the ledger.
+        if apply:
+            failed = await mark_stale_in_flight_failed(session)
+            if failed:
+                print(f"Marked {failed} stale IN_FLIGHT ledger row(s) FAILED.")
+        else:
+            pending = await count_stale_in_flight(session)
+            if pending:
+                print(f"Dry-run: {pending} stale IN_FLIGHT ledger row(s) would be marked FAILED.")
     return 0
 
 
