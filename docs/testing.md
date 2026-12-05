@@ -25,7 +25,7 @@ awaits).
 ```bash
 make test             # full suite (creates test DB if missing)
 make test-unit        # tests/unit only
-make test-integration # tests/integration + tests/contract (real Postgres)
+make test-integration # tests/integration only (real Postgres); `make test` also runs tests/contract
 make lint             # ruff check + format --check
 make typecheck        # mypy src
 make security-check   # pip-audit + secrets grep

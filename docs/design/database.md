@@ -71,6 +71,17 @@ decisions never flood the table. Fields: `alert_type` (`BUDGET_THRESHOLD`,
 `COST_ANOMALY`), `severity`, `scope_type`/`scope_id`, `request_id`, `metadata`
 (JSON), `acknowledged_at`.
 
+### `request_ledger`
+
+Idempotency ledger for `POST /v1/generate`. A row is written in the same
+transaction as the budget `RESERVE`, *before* the provider is called, keyed by
+the unique `request_id` (the `Idempotency-Key` header, 1–128 characters).
+`status` moves `IN_FLIGHT` → `COMPLETED` on success; the reservation sweeper
+marks stale `IN_FLIGHT` rows `FAILED`. Any retry with the same key, whatever
+the row's status, gets `409` instead of a second reservation and a second paid
+provider call (so a `FAILED` key cannot be retried; use a new key). Code: `src/app/db/models/request_ledger.py`. Tests:
+`tests/integration/test_generate_flow.py`, `tests/integration/test_failure_modes.py`.
+
 ## Key design rules
 
 - **Decimal-only money** — `Numeric(20,10)`, never binary float.
