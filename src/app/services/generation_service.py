@@ -212,7 +212,11 @@ class GenerationService:
                 request_id=rid,
                 correlation_id=correlation_id,
                 provider=completion.provider,
-                model=completion.model,
+                # Price and record the model the caller asked for. Providers
+                # answer with a dated snapshot name (gpt-4o -> gpt-4o-2024-08-06)
+                # that has no pricing row; using it here failed the request
+                # after the provider had already been paid.
+                model=model,
                 application_id=application_id,
                 team_id=team_id,
                 user_id=user_id,
