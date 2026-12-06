@@ -124,3 +124,24 @@ class TestRecordNew:
                 actual_input_tokens=10,
                 actual_output_tokens=10,
             )
+
+
+class TestUsageVarianceOverflow:
+    async def test_tiny_estimate_does_not_500(self, client, db_session):
+        """Regression: estimated_cost=0.00000001 with ~$10 actual overflowed the
+        variance_percent column and the usage write failed with a 500."""
+        await seed_price(db_session)
+        resp = await client.post(
+            "/v1/usage",
+            json={
+                **PAYLOAD,
+                "request_id": "req_tiny_estimate",
+                "estimated_cost": "0.00000001",
+                "actual_input_tokens": 0,
+                "cached_input_tokens": 0,
+                "actual_output_tokens": 1000000,
+            },
+        )
+        assert resp.status_code == 201, resp.text
+        assert Decimal(resp.json()["actual_cost"]) == Decimal("10")
+        assert Decimal(resp.json()["variance_percent"]) == Decimal("9999999999")
