@@ -13,7 +13,9 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      # Published on localhost only, so the dev database is not reachable from
+      # your network.
+      - "127.0.0.1:5432:5432"
 
   app:
     build: .
@@ -32,7 +34,7 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     healthcheck:
       # python is on PATH via /app/.venv/bin (set in the Dockerfile), so this
       # resolves without relying on curl/wget (not present in the slim image).
