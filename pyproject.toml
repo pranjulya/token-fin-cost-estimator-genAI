@@ -41,6 +41,9 @@ python_files = ["test_*.py"]
 testpaths = ["tests"]
 addopts = "-q"
 asyncio_mode = "auto"
+markers = [
+    "tiktoken: needs tiktoken's encoding files (downloaded on first use); skipped when offline",
+]
 
 [tool.coverage.run]
 source = ["src/app"]

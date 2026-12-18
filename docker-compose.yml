@@ -12,8 +12,12 @@ services:
       retries: 10
     volumes:
       - pgdata:/var/lib/postgresql/data
+    # Host port 5433, not 5432, so this does not collide with a Postgres you
+    # already run locally ("port is already allocated"). The app reaches the
+    # database over the compose network (db:5432) and does not use this port.
+    # From your machine: psql -h localhost -p 5433 -U token_cost_estimator
     ports:
-      - "5432:5432"
+      - "5433:5432"
 
   app:
     build: .

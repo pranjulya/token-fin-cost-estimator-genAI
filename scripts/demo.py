@@ -22,7 +22,11 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
-from app.core.config import get_settings
+# Keep the walkthrough readable: hide per-request info logs so only the demo
+# beats print. Override with APP_LOG_LEVEL=info to see every log line.
+os.environ.setdefault("APP_LOG_LEVEL", "warning")
+
+from app.core.config import get_settings  # noqa: E402
 
 
 def _isolate_database() -> str:
@@ -54,6 +58,7 @@ def _isolate_database() -> str:
 _DEMO_DB = _isolate_database()
 
 from app.api.dependencies import llm_factory_dep  # noqa: E402
+from app.core.logging import configure_logging  # noqa: E402
 from app.db import models  # noqa: E402, F401  (register tables)
 from app.db.base import Base  # noqa: E402
 from app.db.session import AsyncSessionLocal, async_engine  # noqa: E402
@@ -61,6 +66,10 @@ from app.main import app  # noqa: E402
 from app.providers.llm.base import LLMCompletion  # noqa: E402
 from app.repositories.budget_repository import BudgetRepository  # noqa: E402
 from app.repositories.pricing_repository import PricingRepository  # noqa: E402
+
+# The in-process ASGI client skips the app lifespan, which is where logging is
+# normally configured. Configure it here so APP_LOG_LEVEL is honoured.
+configure_logging()
 
 USER_KEY = "demo-user-key"
 ADMIN_KEY = "demo-admin-key"

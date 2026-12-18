@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+import pytest
+
 from app.repositories.budget_repository import BudgetRepository
 from app.repositories.pricing_repository import PricingRepository
 
@@ -187,6 +189,7 @@ class TestEstimateUsesRealTokenizer:
     token heuristic instead of the model's real BPE tokenizer.
     """
 
+    @pytest.mark.tiktoken
     async def test_input_tokens_match_tiktoken_for_model(self, client, db_session):
         import tiktoken
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from app.providers.tokenizers.openai_tokenizer import (
     HeuristicTokenCounter,
     OpenAITokenCounter,
@@ -25,6 +27,7 @@ class TestHeuristic:
 
 
 class TestOpenAI:
+    @pytest.mark.tiktoken
     def test_known_model(self):
         # gpt-4o uses o200k_base; "hello world" is a small positive count.
         count = OpenAITokenCounter().count("gpt-4o", "hello world")
@@ -32,13 +35,12 @@ class TestOpenAI:
         assert count > 0
 
     def test_unknown_model_raises(self):
-        import pytest
-
         with pytest.raises(ValueError):
             OpenAITokenCounter().count("definitely-not-a-real-model-xyz", "hi")
 
 
 class TestRegistry:
+    @pytest.mark.tiktoken
     def test_known_model_prefers_tiktoken(self):
         tc = get_token_counter("gpt-4o")
         assert isinstance(tc, OpenAITokenCounter)
@@ -51,6 +53,7 @@ class TestRegistry:
 class TestModelTokenCounter:
     """ModelTokenCounter picks the tokenizer per call, from the request's model."""
 
+    @pytest.mark.tiktoken
     def test_known_model_uses_tiktoken(self):
         import tiktoken
 

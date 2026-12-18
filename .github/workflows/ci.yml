@@ -30,6 +30,8 @@ jobs:
       APP_ADMIN_API_KEYS: test-admin-key
       APP_RATE_LIMIT_PER_MINUTE: "1000"
       APP_RATE_LIMIT_GENERATE_PER_MINUTE: "1000"
+      # CI has internet access: tiktoken tests must run, never silently skip.
+      REQUIRE_TIKTOKEN: "1"
 
     steps:
       - name: Checkout

@@ -99,6 +99,29 @@ the mock LLM receives zero calls. The demo resets its schema on every run, so it
 `<your_db_name>_demo` database and never touches your main one. Run `make setup` first, or point
 `APP_DATABASE_URL` at your Postgres.
 
+## What you will see
+
+These screenshots come from a fresh clone, run on Linux with the steps below.
+
+**1. Interactive API docs** at <http://localhost:8000/docs> (Swagger UI), with every endpoint grouped by area:
+
+![Swagger UI listing all endpoints](docs/screenshots/01-swagger-overview.png)
+
+**2. A cost estimate from Swagger.** Open `POST /v1/cost/estimate`, click **Try it out**, type `dev-user-key`
+in the `X-API-Key` field, paste the request body and click **Execute**. Here the `analytics` team has a $10
+budget, so the envelope is `ALLOW`:
+
+![Estimate request and 200 response in Swagger UI](docs/screenshots/02-estimate-in-swagger.png)
+
+**3. `make demo`**: the three budget scenarios against a mock LLM (no API key, no cost):
+
+![make demo terminal output](docs/screenshots/03-make-demo.png)
+
+**4. `make test`**: the full suite against real Postgres. With internet access you get `225 passed`.
+Offline, the 4 tests that need tiktoken's encoding file are skipped, as in this screenshot:
+
+![make test terminal output](docs/screenshots/04-make-test.png)
+
 ## Quickstart
 
 ### Docker Compose
@@ -115,6 +138,8 @@ docker compose up --build
 - Health: <http://localhost:8000/health> and `/ready`
 - Prometheus metrics: <http://localhost:8000/metrics>
 - Dev keys: `dev-user-key` (standard) and `dev-admin-key` (admin endpoints)
+- PostgreSQL is published on host port **5433** (not 5432), so it does not clash with a Postgres you
+  already run: `psql -h localhost -p 5433 -U token_cost_estimator` (password `token_cost_estimator_dev`)
 
 ### Local development (macOS / Linux)
 
@@ -134,13 +159,25 @@ export TEST_DATABASE_URL=postgresql+psycopg://USER:PASS@localhost:5432/token_cos
 export APP_API_KEYS=dev-user-key APP_ADMIN_API_KEYS=dev-admin-key
 ```
 
-`make run` needs `APP_API_KEYS` and `APP_ADMIN_API_KEYS` (or a `.env` copied from `.env.example`).
-Without keys, every `/v1` call returns `401`.
+`make run` needs `APP_API_KEYS` and `APP_ADMIN_API_KEYS`. The simplest way is `cp .env.example .env`:
+it already contains the dev keys used in this README. Without keys, every `/v1` call returns `401`.
 
 > **Token counting needs a one-time download.** `tiktoken` fetches its encoding files on first use, and
 > the Docker image bakes them in. For a local install, run `make run` once with internet access. If the
 > download fails, the service falls back to an estimate of about 4 characters per token and logs a
 > `tiktoken_unavailable_using_heuristic` warning. It never fails the request.
+
+### Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `docker compose up` fails with `port is already allocated` on 8000 | Another app uses port 8000 | Stop it, or change `"8000:8000"` to `"8001:8000"` in `docker-compose.yml` |
+| Every `/v1` call returns `401` | No API keys configured | `cp .env.example .env` (local), or pass the `X-API-Key: dev-user-key` header |
+| `make setup` fails with `psql: ... password authentication failed` | Your Postgres needs a password | Export `PGUSER`/`PGPASSWORD` and both database URLs (see above) |
+| `connection refused` on port 5432 | Postgres is not running | Start it (`brew services start postgresql`, `sudo service postgresql start`) or use Docker Compose |
+| `tiktoken_unavailable_using_heuristic` warning, 4 tests skipped | No internet access to download tiktoken's encoding file | Run once with internet access; estimates still work with the fallback |
+| Creating the budget again returns `422 ... An active budget already exists` | Expected: one active budget per team, and you already created it | Skip step 0, or change it with `PATCH /v1/budgets/{id}` |
+| `POST /v1/generate` returns `503 GENERATION_DISABLED` | Expected: it spends real money, so it is off by default | Use `make demo`, or set `APP_GENERATE_ENABLED=true` and `APP_OPENAI_API_KEY` |
 
 ## API examples
 
