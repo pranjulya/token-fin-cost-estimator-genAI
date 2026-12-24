@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.api.auth import require_admin
@@ -58,6 +60,24 @@ async def get_budget(
     return BudgetOut.model_validate(await _get_or_404(repo, budget_id))
 
 
+def _check_thresholds_as_stored(body: BudgetUpdate, budget: Budget) -> None:
+    """Validate the threshold pair as it will be stored after the PATCH.
+
+    decide() requires 0 < warning <= critical <= 1. Patching only one threshold
+    used to skip the check, so {"warning_threshold": "0.95"} against a stored
+    critical of 0.90 was saved and every later estimate/generate for the scope
+    failed with a 500.
+    """
+    warning = budget.warning_threshold if body.warning_threshold is None else body.warning_threshold
+    critical = (
+        budget.critical_threshold if body.critical_threshold is None else body.critical_threshold
+    )
+    if not (Decimal("0") < warning <= critical <= Decimal("1")):
+        raise InvalidRequestError(
+            "thresholds must satisfy 0 < warning_threshold <= critical_threshold <= 1"
+        )
+
+
 @router.patch("/{budget_id}", response_model=BudgetOut)
 async def update_budget(
     budget_id: int,
@@ -66,6 +86,7 @@ async def update_budget(
     key: str = Depends(require_admin),
 ) -> BudgetOut:
     budget = await _get_or_404(repo, budget_id)
+    _check_thresholds_as_stored(body, budget)
     if body.warning_threshold is not None and body.critical_threshold is not None:
         if body.warning_threshold > body.critical_threshold:
             raise InvalidRequestError("warning_threshold must be <= critical_threshold")

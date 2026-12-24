@@ -68,6 +68,10 @@ class BudgetCreate(BaseModel):
 
     @model_validator(mode="after")
     def _thresholds_ordered(self) -> BudgetCreate:
+        # decide() needs 0 < warning <= critical <= 1; a stored 0 made every
+        # estimate for the scope fail with a 500.
+        if self.warning_threshold <= 0:
+            raise ValueError("warning_threshold must be greater than 0")
         if self.warning_threshold > self.critical_threshold:
             raise ValueError("warning_threshold must be <= critical_threshold")
         return self
