@@ -46,7 +46,9 @@ class TestCostCalculator:
             input_tokens=100, cached_input_tokens=1000, output_tokens=100, pricing=p
         )
         assert b.input_cost == Decimal("0.00025")
-        assert b.cached_input_cost == Decimal("0")
+        # No discounted rate configured -> cached tokens bill at the input rate
+        # (1000 x $2.50 / 1M), never for free.
+        assert b.cached_input_cost == Decimal("0.0025")
 
     def test_zero_output_tokens(self):
         b = CostCalculator.calculate(input_tokens=100, output_tokens=0, pricing=price())
@@ -80,3 +82,28 @@ class TestValidatePrice:
 
     def test_valid_rate_ok(self):
         CostCalculator.validate_price(price())
+
+
+class TestCachedTokensWithoutCachedRate:
+    """Regression: a model with no cached-input rate (e.g. seeded o1-mini) must still
+    bill cached tokens. /v1/generate subtracts the provider's cached_tokens from
+    prompt_tokens, so dropping the cached part made those tokens free."""
+
+    def test_cached_tokens_billed_at_input_rate(self):
+        from app.domain.pricing import ModelPrice
+        from app.services.cost_calculator import CostCalculator
+
+        price = ModelPrice(
+            provider="openai",
+            model="o1-mini",
+            currency="USD",
+            input_per_million=Decimal("3.00"),
+            output_per_million=Decimal("12.00"),
+            cached_input_per_million=None,
+        )
+        # provider usage: prompt_tokens=100 of which cached_tokens=40
+        b = CostCalculator.calculate(
+            input_tokens=60, cached_input_tokens=40, output_tokens=0, pricing=price
+        )
+        assert b.cached_input_cost == Decimal("0.00012")  # 40 x $3 / 1M
+        assert b.total_cost == Decimal("0.0003")  # all 100 prompt tokens x $3 / 1M
