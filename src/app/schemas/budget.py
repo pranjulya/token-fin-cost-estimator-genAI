@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.schemas.common import APIModel, Money
+from app.schemas.common import APIModel, Money, MoneyIn
 from app.utils.money import _CURRENCY_PLACES
 
 SCOPE_TYPES = {"TEAM", "APPLICATION"}
@@ -19,7 +19,7 @@ class BudgetCreate(BaseModel):
     scope_type: str = Field(..., min_length=1)
     scope_id: str = Field(..., min_length=1, max_length=128)
     period_type: str = Field(...)
-    limit_amount: Money
+    limit_amount: MoneyIn
     currency: str = "USD"
     warning_threshold: Decimal = Field(default=Decimal("0.70"), ge=0, le=1)
     critical_threshold: Decimal = Field(default=Decimal("0.90"), ge=0, le=1)
@@ -74,7 +74,7 @@ class BudgetCreate(BaseModel):
 
 
 class BudgetUpdate(BaseModel):
-    limit_amount: Money | None = None
+    limit_amount: MoneyIn | None = None
     warning_threshold: Decimal | None = Field(default=None, ge=0, le=1)
     critical_threshold: Decimal | None = Field(default=None, ge=0, le=1)
     enforcement_mode: str | None = None

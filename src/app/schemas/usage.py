@@ -7,7 +7,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field, model_validator
 
 from app.core.config import get_settings
-from app.schemas.common import APIModel, Money, SignedMoney
+from app.schemas.common import APIModel, Money, MoneyIn, SignedMoney
 
 
 class UsageCreate(BaseModel):
@@ -23,7 +23,7 @@ class UsageCreate(BaseModel):
 
     estimated_input_tokens: int = Field(default=0, ge=0)
     estimated_output_tokens: int = Field(default=0, ge=0)
-    estimated_cost: Money | None = None
+    estimated_cost: MoneyIn | None = None
 
     actual_input_tokens: int = Field(..., ge=0)
     cached_input_tokens: int = Field(default=0, ge=0)
