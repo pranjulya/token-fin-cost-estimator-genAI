@@ -1,7 +1,7 @@
 # Project 02 — GenAI Token Cost Estimator & FinOps Service
 
-> **Status:** Design / Planning  
-> **Primary Stack:** Python, FastAPI, PostgreSQL, Redis, SQLAlchemy, Alembic, Pydantic, pytest, Docker  
+> **Status:** Design / Planning
+> **Primary Stack:** Python, FastAPI, PostgreSQL, Redis, SQLAlchemy, Alembic, Pydantic, pytest, Docker
 > **Primary Goal:** Estimate LLM cost before generation, track actual usage after generation, attribute spend, enforce budgets, and detect cost anomalies.
 
 ---

@@ -2,8 +2,14 @@
 # Phase 20 security check: dependency audit + committed-secret scan.
 set -euo pipefail
 
-echo "== pip-audit =="
-uvx pip-audit
+echo "== pip-audit (project dependencies from uv.lock) =="
+# Plain `uvx pip-audit` audits the throwaway environment uvx creates for
+# pip-audit itself, not this project. Export the locked dependencies and audit
+# those instead.
+reqs="$(mktemp)"
+trap 'rm -f "$reqs"' EXIT
+uv export --frozen --no-hashes --format requirements-txt --no-emit-project > "$reqs"
+uvx pip-audit --requirement "$reqs" --no-deps --disable-pip
 
 echo "== secret scan =="
 # Fail if likely secret-bearing files are tracked in git.
