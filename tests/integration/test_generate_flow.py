@@ -211,3 +211,38 @@ class TestGenerateFlow:
         assert resp.json()["budget"]["status"] == "BLOCK"
         n_alerts = await db_session.scalar(select(func.count()).select_from(Alert))
         assert n_alerts == 0
+
+
+class TestGenerateSnapshotModelName:
+    """Regression: OpenAI answers with a dated snapshot name.
+
+    A request for "gpt-4o" comes back with "model": "gpt-4o-2024-08-06". The
+    usage row used to be priced with that returned name, which has no pricing
+    row, so the request failed with MODEL_PRICING_NOT_FOUND *after* the provider
+    had already been paid, leaving the reservation and ledger row dangling.
+    """
+
+    async def test_snapshot_name_is_priced_as_requested_model(
+        self, client, db_session, enable_generate, fake_llm
+    ):
+        fake_llm.completion = LLMCompletion(
+            text="generated",
+            prompt_tokens=10,
+            completion_tokens=4,
+            cached_prompt_tokens=0,
+            model="gpt-4o-2024-08-06",
+            provider="openai",
+        )
+        await seed_price(db_session)  # pricing exists only for "gpt-4o"
+        await seed_budget(db_session)
+
+        resp = await _post(client, request_id="req_snapshot_1")
+        assert resp.status_code == 200, resp.text
+
+        rec = await db_session.scalar(
+            select(UsageRecord).where(UsageRecord.request_id == "req_snapshot_1")
+        )
+        assert rec is not None
+        assert rec.model == "gpt-4o"  # the priced model, so per-model reports group correctly
+        # 10 input @ $2.50/M + 4 output @ $10/M
+        assert rec.actual_cost == Decimal("0.000065")
