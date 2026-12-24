@@ -152,3 +152,28 @@ async def test_stale_in_flight_ledger_marked_failed(db_session):
     await db_session.refresh(fresh)
     assert stale.status == "FAILED"
     assert fresh.status == "IN_FLIGHT"
+
+
+async def test_dry_run_does_not_touch_the_ledger(db_session, capsys):
+    """Regression: the sweeper is documented as dry-run by default ("prints
+    candidates without mutating"), but it marked stale IN_FLIGHT ledger rows
+    FAILED and committed even without --apply."""
+    from scripts.expire_reservations import _run
+
+    stale = RequestLedger(
+        request_id="ledger_dry_run", status="IN_FLIGHT", provider="openai", model="gpt-4o"
+    )
+    db_session.add(stale)
+    await db_session.flush()
+    stale.updated_at = datetime.now(UTC) - timedelta(days=1)
+    await db_session.commit()
+
+    await _run(apply=False)
+
+    await db_session.refresh(stale)
+    assert stale.status == "IN_FLIGHT"
+    assert "1 stale IN_FLIGHT ledger row(s)" in capsys.readouterr().out
+
+    await _run(apply=True)
+    await db_session.refresh(stale)
+    assert stale.status == "FAILED"
